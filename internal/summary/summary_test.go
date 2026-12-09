@@ -179,6 +179,32 @@ func TestLikelyTransport(t *testing.T) {
 	}
 }
 
+func TestAppointment(t *testing.T) {
+	booked := func(tasks map[string]any) Summary {
+		return Summarize(map[string]any{"order": map[string]any{}, "details": map[string]any{"tasks": tasks}})
+	}
+	text := "Tuesday 22 December at 10:00\n\nBerlin Schönefeld\nExample Street 1\nSchönefeld, 12529"
+	s := booked(map[string]any{
+		"scheduling": map[string]any{"apptDateTimeAddressStr": text, "deliveryAppointmentDate": "Tuesday 22 December at 10:00\n\n",
+			"deliveryAddressString": "Berlin Schönefeld\nExample Street 1\nSchönefeld, 12529"},
+		"deliveryAcceptance": map[string]any{"appointmentDate": "2026-12-22T10:00:00", "location": "Berlin Schönefeld"},
+	})
+	if got := s.Value("delivery", "appointment"); got != "2026-12-22T10:00:00" {
+		t.Errorf("appointment %q", got)
+	}
+	if got := s.Value("delivery", "location"); got != "Berlin Schönefeld" {
+		t.Errorf("location %q", got)
+	}
+	if got := s.Value("delivery", "address"); got != "Example Street 1\nSchönefeld, 12529" {
+		t.Errorf("address %q", got)
+	}
+	// without the ISO date, only the date line of the app text
+	s = booked(map[string]any{"scheduling": map[string]any{"apptDateTimeAddressStr": text}})
+	if got := s.Value("delivery", "appointment"); got != "Tuesday 22 December at 10:00" {
+		t.Errorf("appointment fallback %q", got)
+	}
+}
+
 func TestEmptyEntry(t *testing.T) {
 	s := Summarize(map[string]any{"order": map[string]any{}, "details": nil})
 	if len(s.Tasks) != 0 || s.Value("order", "model") != nil {

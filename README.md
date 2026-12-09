@@ -122,7 +122,8 @@ If Tesla's bot protection blocks your browser, try another one: `login --browser
 `check` also accepts `--country` (default `DE`) and `--ignore GLOB` to silence noisy fields, e.g.
 `--ignore '*.lastUpdated'`. By default, change detection ignores the UI text and app layout parts
 of the response (`details.strings`, `details.state`), so a reworded button doesn't show up as a
-change.
+change. App text inside the checklist tasks (card titles, buttons, messages) is detected but not
+listed; `--raw` shows it too.
 
 Exit codes: `0` ok, `1` error (network, API), `2` login required.
 

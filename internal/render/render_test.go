@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -163,5 +164,25 @@ func TestTimeline(t *testing.T) {
 	}
 	if out := output(t, "pretty", false, nil); strings.Contains(out, "Timeline") {
 		t.Error("no timeline section without milestones")
+	}
+}
+
+func TestAppointmentCountdown(t *testing.T) {
+	defer func(f func() time.Time) { now = f }(now)
+	now = func() time.Time { return time.Date(2026, 12, 8, 23, 30, 0, 0, time.Local) }
+	cases := map[string]string{
+		"2026-12-22T10:00:00": "Tue 22 Dec 2026, 10:00 (in 14 days)",
+		"2026-12-09T08:00:00": "Wed 9 Dec 2026, 08:00 (tomorrow)",
+		"2026-12-08T08:00:00": "Tue 8 Dec 2026, 08:00 (today)",
+		"2026-12-01T08:00:00": "Tue 1 Dec 2026, 08:00 (7 days ago)",
+	}
+	for v, want := range cases {
+		if got := FormatValue("appointment", v, true); got != want {
+			t.Errorf("FormatValue(%q) = %q, want %q", v, got, want)
+		}
+	}
+	// table, json and yaml keep the plain date
+	if got := FormatValue("appointment", "2026-12-22T10:00:00", false); got != "2026-12-22 10:00" {
+		t.Errorf("not humanized: %q", got)
 	}
 }

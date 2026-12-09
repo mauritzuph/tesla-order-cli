@@ -389,6 +389,7 @@ func (a *app) checkCmd() *cobra.Command {
 	var quiet bool
 	var country string
 	var ignore []string
+	var raw bool
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Fetch orders, show them and what changed since the last check",
@@ -401,7 +402,7 @@ func (a *app) checkCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			res := tracker.Run(a.store, c, tracker.Options{Country: country, Ignore: ignore, Now: a.now})
+			res := tracker.Run(a.store, c, tracker.Options{Country: country, Ignore: ignore, Raw: raw, Now: a.now})
 			switch res.ExitCode {
 			case tracker.ExitLoginRequired:
 				return &ExitError{Code: res.ExitCode, Msg: res.Err.Error() + " Run `tesla-order-cli login` first."}
@@ -430,6 +431,7 @@ func (a *app) checkCmd() *cobra.Command {
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "only print what changed")
 	cmd.Flags().StringVar(&country, "country", "DE", "country code for order details")
 	cmd.Flags().StringArrayVar(&ignore, "ignore", nil, "ignore changes at matching paths, e.g. '*.lastUpdated' (repeatable)")
+	cmd.Flags().BoolVar(&raw, "raw", false, "also show changes to app text (card titles, buttons, messages)")
 	return cmd
 }
 

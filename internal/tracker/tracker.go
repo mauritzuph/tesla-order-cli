@@ -5,6 +5,7 @@ package tracker
 import (
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,7 @@ func ValidTokens(s *store.Store, c auth.Client, now time.Time) (auth.Tokens, err
 type Options struct {
 	Country string
 	Ignore  []string
+	Raw     bool // also report changes to app text in the tasks (card titles, buttons, ...)
 	Now     func() time.Time
 }
 
@@ -105,6 +107,9 @@ func compare(s *store.Store, orders map[string]any, opts Options, now time.Time)
 		if err := s.SaveSnapshot(snap); err != nil {
 			return Result{ExitCode: ExitError, Err: err}
 		}
+	}
+	if !opts.Raw {
+		changes = slices.DeleteFunc(changes, func(c diff.Change) bool { return summary.IsUIText(c.Path) })
 	}
 	return Result{ExitCode: ExitOK, Orders: orders, Changes: changes, Timeline: tl}
 }

@@ -213,6 +213,15 @@ func Summarize(entry map[string]any) Summary {
 		routingName, routingAddress, routingPhone = nonEmpty(l.Name), nonEmpty(l.Address), nonEmpty(l.Phone)
 	}
 
+	// The address starts with the location name, which has its own field.
+	location := first(task("scheduling", "deliveryAddressTitle"), task("deliveryAcceptance", "location"))
+	address := first(task("scheduling", "deliveryAddressString"))
+	if a, ok := address.(string); ok {
+		if name, rest, found := strings.Cut(a, "\n"); found && name == location {
+			address = nonEmpty(strings.TrimSpace(rest))
+		}
+	}
+
 	ref, _ := order["referenceNumber"].(string)
 	return Summary{
 		ReferenceNumber: ref,
@@ -238,14 +247,16 @@ func Summarize(entry map[string]any) Summary {
 			}},
 			{Key: "delivery", Title: "Delivery", Fields: []Field{
 				{Key: "type", Label: "Type", Value: first(task("scheduling", "deliveryType"), task("deliveryAcceptance", "deliveryType"))},
-				{Key: "location", Label: "Location", Value: task("scheduling", "deliveryAddressTitle")},
-				{Key: "address", Label: "Address", Value: first(task("scheduling", "deliveryAddressString"))},
+				{Key: "location", Label: "Location", Value: location},
+				{Key: "address", Label: "Address", Value: address},
 				{Key: "pickup_zip_code", Label: "Pickup ZIP code", Value: task("deliveryDetails", "pickUpZipCode")},
 				{Key: "window", Label: "Delivery window", Value: task("scheduling", "deliveryWindowDisplay"), AlwaysShow: true},
+				// The scheduling strings are app text with the address appended,
+				// so the ISO date comes first and only their first line is used.
 				{Key: "appointment", Label: "Appointment", Value: first(
-					task("scheduling", "apptDateTimeAddressStr"),
-					task("scheduling", "deliveryAppointmentDate"),
 					task("deliveryAcceptance", "appointmentDate"),
+					firstLine(task("scheduling", "deliveryAppointmentDate")),
+					firstLine(task("scheduling", "apptDateTimeAddressStr")),
 				), AlwaysShow: true},
 				{Key: "appointment_status", Label: "Appointment status", Value: first(task("scheduling", "appointmentStatusName"))},
 				{Key: "self_scheduling_available", Label: "Self-scheduling", Value: task("scheduling", "isSelfSchedulingAvailable")},
@@ -329,12 +340,15 @@ func buildTasks(tasks map[string]any) []Task {
 	return out
 }
 
+// IsUIText reports whether a raw path is UI text or app layout, not order data.
+func IsUIText(path string) bool { return uiKey.MatchString(path) }
+
 // DataFields lists every non-empty raw value except UI text, sorted by path.
 func DataFields(entry map[string]any) []DataField {
 	out := []DataField{}
 	var walk func(v any, path string)
 	walk = func(v any, path string) {
-		if path != "" && uiKey.MatchString(path) {
+		if path != "" && IsUIText(path) {
 			return
 		}
 		if strings.HasPrefix(path, "details.strings") || strings.HasPrefix(path, "details.state") {
@@ -420,6 +434,17 @@ func nonEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// firstLine returns the first non-blank line of a string, or nil.
+func firstLine(v any) any {
+	s, _ := v.(string)
+	for _, line := range strings.Split(s, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			return line
+		}
+	}
+	return nil
 }
 
 func money(amount, currency any) any {

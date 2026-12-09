@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/lipgloss/table"
@@ -29,6 +30,9 @@ var (
 	isoDateTime = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$`)
 	enumValue   = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$|^[A-Z]{4,}$`)
 )
+
+// now is the clock for the appointment countdown; tests replace it.
+var now = time.Now
 
 // Document is what gets rendered: all orders plus when they were fetched.
 type Document struct {
@@ -399,6 +403,11 @@ func FormatValue(key string, v any, humanize bool) string {
 			return "—"
 		}
 		if m := isoDateTime.FindStringSubmatch(x); m != nil {
+			if key == "appointment" && humanize {
+				if t, err := time.ParseInLocation("2006-01-02 15:04", m[1]+" "+m[2], time.Local); err == nil {
+					return t.Format("Mon 2 Jan 2006, 15:04") + " (" + countdown(t) + ")"
+				}
+			}
 			return m[1] + " " + m[2]
 		}
 		if humanize && key != "option_codes" && enumValue.MatchString(x) {
@@ -408,6 +417,24 @@ func FormatValue(key string, v any, humanize bool) string {
 		return x
 	}
 	return fmt.Sprint(v)
+}
+
+// countdown is how many calendar days away t is: "in 15 days", "today", ...
+func countdown(t time.Time) string {
+	today := now().In(time.Local)
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	switch days := int(day(t).Sub(day(today)).Hours() / 24); {
+	case days == 0:
+		return "today"
+	case days == 1:
+		return "tomorrow"
+	case days == -1:
+		return "yesterday"
+	case days > 1:
+		return fmt.Sprintf("in %d days", days)
+	default:
+		return fmt.Sprintf("%d days ago", -days)
+	}
 }
 
 // number formats with thousands separators: 1234567 -> "1,234,567", 12.5 -> "12.5".

@@ -78,6 +78,28 @@ func TestIgnorePatternsAndUIText(t *testing.T) {
 	}
 }
 
+func TestTaskAppTextOnlyWithRaw(t *testing.T) {
+	tasks := func(title, window string) testutil.Route {
+		return testutil.Route{Value: map[string]any{"tasks": map[string]any{"scheduling": map[string]any{
+			"deliveryWindowDisplay": window, "card": map[string]any{"title": title}}}}}
+	}
+	for _, raw := range []bool{false, true} {
+		s := setup(t)
+		r := routes("BOOKED", "")
+		r[api.TasksURL] = tasks("Schedule Delivery Appointment", "Dec")
+		run(s, testutil.NewFakeHTTP(r))
+		r[api.TasksURL] = tasks("Delivery Appointment Scheduled", "Nov")
+		res := Run(s, testutil.NewFakeHTTP(r), Options{Raw: raw, Now: func() time.Time { return now }})
+		want := 1
+		if raw {
+			want = 2
+		}
+		if len(res.Changes) != want {
+			t.Errorf("raw=%v: got %v", raw, res.Changes)
+		}
+	}
+}
+
 func TestExpiredTokenIsRefreshedAndPersisted(t *testing.T) {
 	s := store.New(t.TempDir())
 	_ = s.SaveTokens(auth.Tokens{AccessToken: "old-access", RefreshToken: "old-refresh", ExpiresAt: 1_799_999_990})
