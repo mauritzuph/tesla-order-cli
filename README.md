@@ -1,6 +1,6 @@
 # tesla-order-cli
 
-<img src="docs/check.png" alt="tesla-order-cli showing an order: status, decoded VIN, delivery with likely transport, payment, timeline and the delivery checklist" width="500">
+<img src="docs/check.png" alt="tesla-order-cli showing an order: status, decoded VIN, delivery with appointment and likely transport, payment, timeline and the delivery checklist" width="500">
 
 <sub>Example output with demo data (`tesla-order-cli show --data-dir docs/demo`).</sub>
 
@@ -15,6 +15,8 @@ A single binary for macOS, Linux and Windows.
 - **Stays logged in.** Expired access tokens are refreshed, and Tesla's rotated refresh token is
   saved every time, so you rarely have to log in again.
 - **Shows what changed.** Each `check` compares with the last snapshot and lists the differences.
+- **Delivery appointment in your calendar.** `calendar --open` adds it to Calendar.app (iCloud
+  too), or writes an `.ics` file for any other calendar.
 
 ## Platform support
 
@@ -113,8 +115,9 @@ If Tesla's bot protection blocks your browser, try another one: `login --browser
 | Command | What it does |
 |---|---|
 | `login` | Log in. `--browser NAME`: use another browser. `--manual`: paste the callback URL yourself. `--no-handler`: skip the helper app, only watch the clipboard (macOS). |
-| `check [-q] [-f FORMAT] [--all]` | Fetch orders, print the summary and what changed since the last check. `-q`: only the changes. Never prompts. |
+| `check [-q] [-f FORMAT] [--all] [--raw]` | Fetch orders, print the summary and what changed since the last check. `-q`: only the changes. `--raw`: also list changes to app text. Never prompts. |
 | `show [-f FORMAT] [--all] [-i FILE]` | Print the last saved snapshot without network access, or a snapshot/`dump` file. |
+| `calendar [-o FILE] [--open] [--duration D] [-i FILE]` | Export the delivery appointment as an `.ics` calendar file. Printed unless `-o` or `--open` is given. `--open` hands it to your calendar app; on macOS, Calendar.app asks which calendar to add it to (iCloud ones too). The event is 1 hour (`--duration 90m` to change) with a reminder the day before. |
 | `dump [-o FILE] [-f json\|yaml]` | Print the raw API data (saves nothing). |
 | `url-handler install\|uninstall\|status` | Manage the macOS `tesla://` helper app (`login` installs it for you). |
 | `logout` | Delete stored tokens. |
@@ -145,7 +148,7 @@ The summary contains:
 | Section | Fields |
 |---|---|
 | Order | model, status and substatus, VIN, factory, model year, steering side and serial number (decoded from the VIN), order placed, reservation and booked dates, country, used/business order, option codes and what they mean (see below) |
-| Delivery | type (pickup/delivery), delivery center, pickup ZIP code, delivery window, appointment, self-scheduling link, vehicle ready, ready to accept, vehicle located, more than 2 weeks away, title status, ETA to delivery center, likely transport (ship or truck/train, from the factory and your country), routing location (with name, address and phone if you add a [locations file](#location-names)), odometer |
+| Delivery | type (pickup/delivery), delivery center and its address, pickup ZIP code, delivery window, appointment (with a countdown like "in 13 days") and its status, self-scheduling link, vehicle ready, ready to accept, vehicle located, more than 2 weeks away, title status, ETA to delivery center, likely transport (ship or truck/train, from the factory and your country), routing location (with name, address and phone if you add a [locations file](#location-names)), odometer |
 | Timeline | when each logistics milestone was first seen (see below) |
 | Payment | final payment status, amount due and sent, financing type and status (e.g. "Credit Decision Pending"), credit application, finance product and partner, monthly payment, term, interest rate, mileage per year, approved and financed amount (once Tesla sends them, usually after the credit decision), amount paid and payment method for cash orders, trade-in |
 | Registration | customer type, current step, status, expected registration date, status flags |
@@ -209,6 +212,21 @@ output include it as a `timeline` list per order.
 The pretty format ends with one line pointing to the author's
 [Tesla referral link](https://www.tesla.com/de_de/referral/mauritz69012). Table, JSON and YAML
 output don't include it.
+
+## Calendar
+
+Once the appointment is booked, `calendar` exports it as an iCalendar (`.ics`) event: "Tesla
+delivery: Model 3" at the delivery center, with the order number and VIN in the notes and a
+reminder the day before.
+
+```bash
+tesla-order-cli calendar --open        # macOS: Calendar.app asks which calendar (iCloud too)
+tesla-order-cli calendar -o tesla.ics  # a file to import into Google Calendar, Outlook, ...
+```
+
+It reads the last saved snapshot, so run `check` first. The event time has no time zone, so it
+shows the delivery center's local time wherever you open it. Each export uses the same event ID,
+so importing a moved appointment again should replace the old event rather than add a second one.
 
 ## Permissions
 

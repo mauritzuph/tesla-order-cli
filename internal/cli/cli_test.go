@@ -242,6 +242,35 @@ func TestCheckJSONAndShowFormats(t *testing.T) {
 	}
 }
 
+func TestCalendar(t *testing.T) {
+	h := newHarness(t)
+	if code := h.run("calendar"); code != 1 || !strings.Contains(h.stderr.String(), "No snapshot") {
+		t.Fatalf("no snapshot: exit %d, %s", code, h.stderr.String())
+	}
+	h.loggedIn()
+	h.run("check")
+	if code := h.run("calendar"); code != 1 || !strings.Contains(h.stderr.String(), "No delivery appointment") {
+		t.Fatalf("no appointment: exit %d, %s", code, h.stderr.String())
+	}
+
+	h.http.Routes[api.TasksURL] = testutil.Route{Value: map[string]any{"tasks": map[string]any{
+		"deliveryAcceptance": map[string]any{"appointmentDate": "2026-12-22T10:00:00"}}}}
+	h.run("check")
+	if code := h.run("calendar"); code != 0 || !strings.Contains(h.stdout.String(), "DTSTART:20261222T100000") {
+		t.Fatalf("stdout: exit %d, %s", code, h.stdout.String())
+	}
+	if code := h.run("calendar", "--open"); code != 0 {
+		t.Fatalf("open: exit %d, %s", code, h.stderr.String())
+	}
+	file := filepath.Join(h.dir, "tesla-delivery.ics")
+	if raw, err := os.ReadFile(file); err != nil || !strings.Contains(string(raw), "BEGIN:VEVENT") {
+		t.Fatalf("file: %v %s", err, raw)
+	}
+	if len(h.opened) != 1 || h.opened[0] != "|"+file {
+		t.Errorf("opened %v", h.opened)
+	}
+}
+
 func TestDump(t *testing.T) {
 	h := newHarness(t)
 	if code := h.run("dump"); code != 2 {

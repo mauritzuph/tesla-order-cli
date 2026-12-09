@@ -25,6 +25,7 @@ import (
 	"github.com/mauritzuph/tesla-order-cli/internal/callback"
 	"github.com/mauritzuph/tesla-order-cli/internal/debug"
 	"github.com/mauritzuph/tesla-order-cli/internal/httpx"
+	"github.com/mauritzuph/tesla-order-cli/internal/ics"
 	"github.com/mauritzuph/tesla-order-cli/internal/locations"
 	"github.com/mauritzuph/tesla-order-cli/internal/options"
 	"github.com/mauritzuph/tesla-order-cli/internal/ordered"
@@ -158,7 +159,7 @@ func (a *app) rootCmd() *cobra.Command {
 	f.BoolVar(&a.debug, "debug", false, "dump every API request/response (secrets redacted) to stderr and <data dir>/debug/<timestamp>/; implies --verbose")
 	f.StringVar(&a.debugDir, "debug-dir", "", "where --debug writes its dumps (default: <data dir>/debug)")
 
-	root.AddCommand(a.loginCmd(), a.logoutCmd(), a.checkCmd(), a.showCmd(), a.dumpCmd(), a.urlHandlerCmd())
+	root.AddCommand(a.loginCmd(), a.logoutCmd(), a.checkCmd(), a.showCmd(), a.calendarCmd(), a.dumpCmd(), a.urlHandlerCmd())
 	return root
 }
 
@@ -446,21 +447,12 @@ func (a *app) showCmd() *cobra.Command {
 			if err := ff.validate(); err != nil {
 				return err
 			}
-			var data map[string]any
+			data, err := a.loadSnapshot(input)
+			if err != nil {
+				return err
+			}
 			var timelines timeline.Timelines
-			if input != "" {
-				raw, err := os.ReadFile(input)
-				if err == nil {
-					err = json.Unmarshal(raw, &data)
-				}
-				if err != nil {
-					return &ExitError{Code: 1, Msg: fmt.Sprintf("Cannot read %s: %v", input, err)}
-				}
-			} else {
-				raw, err := os.ReadFile(a.store.SnapshotPath())
-				if err != nil || json.Unmarshal(raw, &data) != nil {
-					return &ExitError{Code: 1, Msg: "No snapshot yet. Run `tesla-order-cli check`."}
-				}
+			if input == "" {
 				timelines = a.store.LoadTimeline()
 			}
 			fetched, _ := data["fetched_at"].(string)
@@ -471,6 +463,78 @@ func (a *app) showCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&input, "input", "i", "", "show this file instead: a snapshot or a `dump` output file")
 	addFormatFlags(cmd, &ff)
+	return cmd
+}
+
+// loadSnapshot reads input, or the last saved snapshot when input is empty.
+func (a *app) loadSnapshot(input string) (map[string]any, error) {
+	var data map[string]any
+	if input != "" {
+		raw, err := os.ReadFile(input)
+		if err == nil {
+			err = json.Unmarshal(raw, &data)
+		}
+		if err != nil {
+			return nil, &ExitError{Code: 1, Msg: fmt.Sprintf("Cannot read %s: %v", input, err)}
+		}
+		return data, nil
+	}
+	raw, err := os.ReadFile(a.store.SnapshotPath())
+	if err != nil || json.Unmarshal(raw, &data) != nil {
+		return nil, &ExitError{Code: 1, Msg: "No snapshot yet. Run `tesla-order-cli check`."}
+	}
+	return data, nil
+}
+
+func (a *app) calendarCmd() *cobra.Command {
+	var input, output string
+	var open bool
+	var duration time.Duration
+	cmd := &cobra.Command{
+		Use:   "calendar",
+		Short: "Export the delivery appointment as a calendar file (.ics)",
+		Long: "Export the delivery appointment from the last saved snapshot as an iCalendar file.\n" +
+			"Without -o or --open it is printed. --open hands it to your calendar app (Calendar.app on\n" +
+			"macOS asks which calendar to add it to, iCloud ones included).",
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			data, err := a.loadSnapshot(input)
+			if err != nil {
+				return err
+			}
+			var events []ics.Event
+			for _, s := range render.Build(OrdersFromFile(data), "", false).Orders {
+				if e, ok := ics.FromSummary(s, duration); ok {
+					events = append(events, e)
+				}
+			}
+			if len(events) == 0 {
+				return &ExitError{Code: 1, Msg: "No delivery appointment yet."}
+			}
+			cal := ics.Calendar(events, a.now())
+			if output == "" && !open {
+				_, err := fmt.Fprint(a.deps.Stdout, cal)
+				return err
+			}
+			if output == "" {
+				output = filepath.Join(a.dataDir, "tesla-delivery.ics")
+			}
+			if err := os.WriteFile(output, []byte(cal), 0o600); err != nil {
+				return &ExitError{Code: 1, Msg: fmt.Sprintf("Cannot write %s: %v", output, err)}
+			}
+			slog.Info("Saved " + output)
+			if open {
+				if err := a.deps.OpenBrowser(output, ""); err != nil {
+					return &ExitError{Code: 1, Msg: fmt.Sprintf("Cannot open %s: %v", output, err)}
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVarP(&input, "input", "i", "", "use this file instead: a snapshot or a `dump` output file")
+	cmd.Flags().StringVarP(&output, "output", "o", "", "write the calendar to this file")
+	cmd.Flags().BoolVar(&open, "open", false, "open the file in your calendar app (saved to the data folder unless -o is given)")
+	cmd.Flags().DurationVar(&duration, "duration", time.Hour, "length of the calendar event")
 	return cmd
 }
 

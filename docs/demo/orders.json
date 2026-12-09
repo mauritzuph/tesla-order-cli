@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-11-08T09:30:00Z",
+  "fetched_at": "2026-12-09T09:30:00Z",
   "orders": [
     {
       "referenceNumber": "RN100123456",
@@ -27,11 +27,13 @@
         "registration": {"order": 4, "complete": false, "enabled": true, "orderType": "TESLA_LENDING",
           "currentStep": "REG_ADDRESS", "customerType": "PRIVATE",
           "card": {"title": "Registration", "subtitle": "Provide your registration address"}},
-        "scheduling": {"order": 5, "complete": false, "enabled": true, "deliveryType": "PICKUP_SERVICE_CENTER",
-          "deliveryAddressTitle": "Berlin Schönefeld", "deliveryWindowDisplay": "Nov 20 - Nov 27",
-          "isSelfSchedulingAvailable": true, "readyToAccept": true, "isMoreThanTwoWeeks": false,
+        "scheduling": {"order": 5, "complete": true, "enabled": true, "deliveryType": "PICKUP_SERVICE_CENTER",
+          "deliveryAddressTitle": "Berlin Schönefeld", "deliveryWindowDisplay": "Dec 18 - Dec 24",
+          "deliveryAddressString": "Berlin Schönefeld\nExample Street 1\nSchönefeld, 12529",
+          "deliveryAppointmentDate": "Tuesday 22 December at 10:00\n\n", "appointmentStatusName": "Scheduled",
+          "isSelfSchedulingAvailable": false, "readyToAccept": true, "isMoreThanTwoWeeks": false,
           "vehicleTitleStatus": "NEW", "modelCode": "m3",
-          "card": {"title": "Schedule Delivery Appointment", "subtitle": "Choose a date and time for your delivery"}},
+          "card": {"title": "Delivery Appointment Scheduled", "messageTitle": "\n\nDelivery Appointment"}},
         "carbonCredit": {"order": 6, "complete": true, "enabled": true,
           "card": {"title": "Complete"}},
         "finalPayment": {"order": 8, "complete": false, "enabled": true, "status": "PAYMENT_PENDING",
@@ -44,8 +46,9 @@
           "teslaFinanceDetails": {"partnerName": "Example Bank AG"},
           "card": {"title": "Complete", "subtitle": "Finance Agreement has been signed with Example Bank AG"}},
         "deliveryAcceptance": {"order": 10, "complete": false, "enabled": false, "model": "Model 3",
-          "deliveryType": "PICKUP_SERVICE_CENTER",
-          "card": {"title": "Delivery Day", "subtitle": "Accept delivery terms on delivery day"}}
+          "deliveryType": "PICKUP_SERVICE_CENTER", "appointmentDate": "2026-12-22T10:00:00",
+          "location": "Berlin Schönefeld",
+          "card": {"title": "Delivery Day", "messageTitle": "Tuesday 22 December at 10:00"}}
       }
     }
   }
